@@ -1,0 +1,35 @@
+{
+  "name": "backend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20 <23",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=../.env src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:ocr-parser": "tsx --env-file=../.env src/scripts/ocr-parser-fixture.ts",
+    "audit:recovery": "tsx --env-file=../.env src/scripts/recovery-audit.ts"
+  },
+  "dependencies": {
+    "@pm2/io": "^6.1.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "firebase-admin": "^12.7.0",
+    "jimp": "^0.22.12",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.15.29",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}

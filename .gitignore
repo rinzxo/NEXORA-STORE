@@ -1,0 +1,41 @@
+node_modules
+.next
+dist
+.turbo
+.env
+.env.local
+npm-debug.log*
+
+# Local Netlify folder
+.netlify
+frontend/.next-build
+
+# Next.js static export output (build artifacts, not source code)
+/_next/
+/tracking/
+/cart/
+/catalog/
+/checkout/
+/login/
+/account/
+/admin/
+/sandbox/
+/reseller/
+/privacy-policy/
+/terms-of-service/
+/404/
+/app/
+/components/
+/lib/
+/404.html
+/index.html
+/index.txt
+/sitemap.xml
+/robots.txt
+
+# Build logs
+*.log
+*.tsbuildinfo
+
+# Legacy Firebase service account credentials (never commit)
+*firebase-adminsdk*.json

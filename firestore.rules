@@ -1,0 +1,12 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Backend adalah satu-satunya jalur akses data Firestore.
+    // Ini penting terutama jika Firebase Auth dipisah ke project lain,
+    // karena token auth lintas-project tidak dipakai untuk akses Firestore langsung dari client.
+    match /{document=**} {
+      allow read, write, delete: if false;
+    }
+  }
+}
