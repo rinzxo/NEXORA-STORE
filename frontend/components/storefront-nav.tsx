@@ -7,16 +7,17 @@ import { usePathname } from "next/navigation";
 import {
   CaretDown as ChevronDown,
   House,
+  Plus,
   SignIn as LogIn,
   Receipt as ReceiptText,
   ShieldCheck,
   ShoppingCart,
   Trophy,
   User as UserRound,
+  Wallet,
 } from "@phosphor-icons/react";
 import rofLogoWhite from "@/assets/logo/Nexora Logo + Typograph.png";
 import { useAuth } from "@/components/auth-provider";
-import { Wallet, Plus } from "lucide-react";
 
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -302,6 +303,7 @@ export function StorefrontNav({
 
           <nav aria-label="Navigasi utama" className="hidden flex-wrap items-center gap-1 lg:flex lg:justify-center">
             {visibleDesktopNavItems.map((item) => {
+              const Icon = item.icon;
               const itemHref = resolveNavHref(item.href);
               const active = isItemActive(itemHref, item.href);
               const isCart = item.href === "/cart";
@@ -320,6 +322,7 @@ export function StorefrontNav({
                       : "text-white/85 hover:bg-white/10 hover:text-white",
                   )}
                 >
+                  <Icon aria-hidden="true" weight={active ? "fill" : "duotone"} className="h-[17px] w-[17px] shrink-0" />
                   <span>{item.label}</span>
                   {isCart && (cartCount ?? 0) > 0 ? (
                     <span className="ml-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black leading-none text-white">
@@ -480,7 +483,7 @@ export function StorefrontNav({
                 )}
               >
                 <div className="relative">
-                  <Icon className="h-[18px] w-[18px]" />
+                  <Icon aria-hidden="true" weight={active ? "fill" : "duotone"} className="h-5 w-5" />
                   {isCartItem && (cartCount ?? 0) > 0 ? (
                     <span
                       className={cn(

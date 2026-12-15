@@ -816,76 +816,127 @@ body > div:first-child {
 }
 
 :root[data-theme="dark"] .theme-admin-shell {
-  background: linear-gradient(180deg, #090203 0%, #160507 24%, #0d0305 100%) !important;
-  color: rgb(226 232 240) !important;
+  background: #09090b !important;
+  color: rgb(244 244 245) !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .glass-panel,
-:root[data-theme="dark"] .theme-admin-shell .bg-white,
-:root[data-theme="dark"] .theme-admin-shell .bg-white\/90,
-:root[data-theme="dark"] .theme-admin-shell .bg-slate-50,
-:root[data-theme="dark"] .theme-admin-shell .bg-slate-50\/70,
-:root[data-theme="dark"] .theme-admin-shell .bg-red-50,
-:root[data-theme="dark"] .theme-admin-shell .bg-red-50\/70,
-:root[data-theme="dark"] .theme-admin-shell .bg-amber-50,
-:root[data-theme="dark"] .theme-admin-shell .bg-red-50 {
-  background-color: rgba(20, 20, 24, 0.96) !important;
+:root[data-theme="dark"] .theme-admin-shell .glass-panel:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-white:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-white\/90:not(.admin-native-surface) {
+  background-color: #121216 !important;
   background-image: none !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .border-white,
-:root[data-theme="dark"] .theme-admin-shell .border-slate-100,
-:root[data-theme="dark"] .theme-admin-shell .border-slate-200,
-:root[data-theme="dark"] .theme-admin-shell .border-slate-300,
-:root[data-theme="dark"] .theme-admin-shell .border-red-100,
-:root[data-theme="dark"] .theme-admin-shell .border-red-200,
-:root[data-theme="dark"] .theme-admin-shell .border-amber-200,
-:root[data-theme="dark"] .theme-admin-shell .border-red-200 {
-  border-color: rgba(71, 85, 105, 0.5) !important;
+:root[data-theme="dark"] .theme-admin-shell .bg-slate-50:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-slate-50\/70:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-slate-100:not(.admin-native-surface) {
+  background-color: #18181f !important;
+  background-image: none !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .text-slate-950,
-:root[data-theme="dark"] .theme-admin-shell .text-slate-900,
-:root[data-theme="dark"] .theme-admin-shell .text-slate-800 {
-  color: rgb(241 245 249) !important;
+:root[data-theme="dark"] .theme-admin-shell .bg-red-50:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-red-50\/70:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-red-100:not(.admin-native-surface) {
+  background-color: rgba(220, 38, 38, 0.14) !important;
+  background-image: none !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .text-slate-700,
-:root[data-theme="dark"] .theme-admin-shell .text-slate-600,
-:root[data-theme="dark"] .theme-admin-shell .text-slate-500,
-:root[data-theme="dark"] .theme-admin-shell .text-slate-400 {
-  color: rgb(148 163 184) !important;
+:root[data-theme="dark"] .theme-admin-shell .bg-amber-50:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-amber-100:not(.admin-native-surface) {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  background-image: none !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .text-red-700,
-:root[data-theme="dark"] .theme-admin-shell .text-red-800 {
-  color: rgb(248 113 113) !important;
+:root[data-theme="dark"] .theme-admin-shell .bg-emerald-50:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-green-50:not(.admin-native-surface) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  background-image: none !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .text-amber-700,
-:root[data-theme="dark"] .theme-admin-shell .text-amber-800 {
-  color: rgb(253 224 71) !important;
+:root[data-theme="dark"] .theme-admin-shell .bg-sky-50:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .bg-cyan-50:not(.admin-native-surface) {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+  background-image: none !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell .text-red-700,
-:root[data-theme="dark"] .theme-admin-shell .text-red-600 {
+:root[data-theme="dark"] .theme-admin-shell .border-white:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .border-slate-100:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .border-slate-200:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .border-slate-300:not(.admin-native-surface) {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .border-red-100:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .border-red-200:not(.admin-native-surface) {
+  border-color: rgba(239, 68, 68, 0.34) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .border-amber-200:not(.admin-native-surface) {
+  border-color: rgba(245, 158, 11, 0.38) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .border-emerald-200:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .border-green-200:not(.admin-native-surface) {
+  border-color: rgba(16, 185, 129, 0.38) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .border-sky-200:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .border-cyan-200:not(.admin-native-surface) {
+  border-color: rgba(56, 189, 248, 0.36) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .text-slate-950:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-slate-900:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-slate-800:not(.admin-native-surface) {
+  color: rgb(244 244 245) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .text-slate-700:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-slate-600:not(.admin-native-surface) {
+  color: rgb(212 212 216) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .text-slate-500:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-slate-400:not(.admin-native-surface) {
+  color: rgb(161 161 170) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .text-red-700:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-red-800:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-red-600:not(.admin-native-surface) {
   color: rgb(252 165 165) !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell input,
-:root[data-theme="dark"] .theme-admin-shell textarea,
-:root[data-theme="dark"] .theme-admin-shell select {
-  background-color: rgba(20, 20, 24, 0.96) !important;
-  color: rgb(226 232 240) !important;
+:root[data-theme="dark"] .theme-admin-shell .text-amber-700:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-amber-800:not(.admin-native-surface) {
+  color: rgb(253 224 71) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .text-emerald-700:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-green-700:not(.admin-native-surface) {
+  color: rgb(110 231 183) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell .text-sky-700:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell .text-cyan-700:not(.admin-native-surface) {
+  color: rgb(125 211 252) !important;
+}
+
+:root[data-theme="dark"] .theme-admin-shell input:not([type="checkbox"]):not([type="radio"]):not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell textarea:not(.admin-native-surface),
+:root[data-theme="dark"] .theme-admin-shell select:not(.admin-native-surface) {
+  background-color: #0e0e13 !important;
+  color: rgb(244 244 245) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 :root[data-theme="dark"] .theme-admin-shell input::placeholder,
 :root[data-theme="dark"] .theme-admin-shell textarea::placeholder {
-  color: rgb(148 163 184) !important;
+  color: rgb(113 113 122) !important;
 }
 
-:root[data-theme="dark"] .theme-admin-shell [class*="shadow-"] {
-  box-shadow: 0 16px 34px rgba(2, 6, 23, 0.28) !important;
+:root[data-theme="dark"] .theme-admin-shell [class*="shadow-"]:not(.admin-native-surface) {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32) !important;
 }
 
 .developer-account-button {

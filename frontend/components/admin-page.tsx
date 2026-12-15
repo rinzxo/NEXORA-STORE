@@ -9,6 +9,20 @@ import { useAuth } from "@/components/auth-provider";
 import { CustomDatePicker } from "@/components/custom-date-picker";
 import { SkeletonBlock } from "@/components/loading-ui";
 import {
+  ArrowsClockwise,
+  ArrowSquareOut,
+  ChartLineUp,
+  CheckCircle,
+  FloppyDisk,
+  Package as PackagePhosphor,
+  PaintBrushBroad,
+  Receipt,
+  SquaresFour,
+  Trophy,
+  UserSwitch,
+  X as XPhosphor,
+} from "@phosphor-icons/react";
+import {
   Calendar,
   ChevronDown,
   ChevronUp,
@@ -216,43 +230,43 @@ const ADMIN_PANEL_TABS: Array<{
   key: AdminPanelTab;
   label: string;
   description: string;
-  iconClassName: string;
+  icon: typeof ChartLineUp;
 }> = [
   {
     key: "keuangan",
     label: "Keuangan",
     description: "Ringkasan omzet, modal, dan profit bersih.",
-    iconClassName: "fi fi-ss-chart-line-up",
+    icon: ChartLineUp,
   },
   {
     key: "stok",
     label: "Stok",
     description: "Kelola pricing produk, inventory account, dan ringkasan stok.",
-    iconClassName: "fi fi-ss-shop",
+    icon: PackagePhosphor,
   },
   {
     key: "transaksi",
     label: "Transaksi",
     description: "Review pembayaran, log transaksi, dan status operasional pesanan.",
-    iconClassName: "fi fi-ss-receipt",
+    icon: Receipt,
   },
   {
     key: "katalog",
     label: "Katalog",
     description: "Atur kategori, nama, logo, highlight, dan tampilan kartu produk.",
-    iconClassName: "fi fi-ss-apps",
+    icon: SquaresFour,
   },
   {
     key: "cms",
     label: "CMS",
     description: "Ubah banner beranda, headline, promo aktif, dan toggle upgrade reseller.",
-    iconClassName: "fi fi-ss-brush",
+    icon: PaintBrushBroad,
   },
   {
     key: "leaderboard",
     label: "Leaderboard",
     description: "Rekap peringkat pelanggan teratas dan data penghargaan.",
-    iconClassName: "fi fi-ss-star",
+    icon: Trophy,
   },
 ];
 
@@ -1197,6 +1211,10 @@ export function AdminPage({
   const [stockRenderCount, setStockRenderCount] = useState(INITIAL_STOCK_RENDER_COUNT);
   const [catalogRenderCount, setCatalogRenderCount] = useState(INITIAL_CATALOG_RENDER_COUNT);
   const [activeAdminTab, setActiveAdminTab] = useState<AdminPanelTab>("keuangan");
+  const [activeCmsSection, setActiveCmsSection] = useState<
+    "hero" | "stats_popup" | "footer_contact" | "reseller_voucher"
+  >("hero");
+  const [isDevSessionOpen, setIsDevSessionOpen] = useState(false);
   const [expandedTransactionIds, setExpandedTransactionIds] = useState<Record<string, true>>({});
 
   const isFinanceTabActive = activeAdminTab === "keuangan";
@@ -1221,6 +1239,30 @@ export function AdminPage({
   useEffect(() => {
     isHomeCmsDirtyRef.current = isHomeCmsDirty;
   }, [isHomeCmsDirty]);
+
+  useEffect(() => {
+    if (!confirmDialog.isOpen && !selectedReviewQueueItem && !isDevSessionOpen) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") {
+        return;
+      }
+      if (confirmDialog.isOpen) {
+        const resolver = confirmDialogResolverRef.current;
+        confirmDialogResolverRef.current = null;
+        setConfirmDialog((current) => ({ ...current, isOpen: false }));
+        resolver?.(false);
+      } else if (selectedReviewQueueItem) {
+        setReviewProofZoom(1);
+        setSelectedReviewQueueItem(null);
+      } else if (isDevSessionOpen) {
+        setIsDevSessionOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [confirmDialog.isOpen, selectedReviewQueueItem, isDevSessionOpen]);
 
   useEffect(() => {
     adminMutationInFlightRef.current = Boolean(
@@ -1659,10 +1701,8 @@ export function AdminPage({
         imageUrl: source.promoBanner?.imageUrl ?? "",
       },
       offerBanner: {
-        enabled: false,
-        imageUrl: "",
-        targetHref: "#catalog-section",
-        ...(source.offerBanner ?? {}),
+        enabled: Boolean(source.offerBanner?.enabled),
+        targetHref: source.offerBanner?.targetHref ?? "#catalog-section",
         imageUrl: source.offerBanner?.imageUrl ?? "",
       },
       support: {
@@ -4393,134 +4433,337 @@ export function AdminPage({
 
   const confirmButtonClassName =
     confirmDialog.tone === "danger"
-      ? "bg-red-600 hover:bg-red-700"
+      ? "bg-red-600 hover:bg-red-500"
       : confirmDialog.tone === "warning"
-        ? "bg-amber-500 hover:bg-amber-600"
-        : "bg-red-600 hover:bg-red-700";
+        ? "bg-amber-500 text-zinc-950 hover:bg-amber-400"
+        : "bg-red-600 hover:bg-red-500";
   const actionFeedbackAccentClassName =
     actionFeedback?.tone === "error"
-      ? "border-red-200 bg-red-50 text-red-700"
+      ? "border-red-500/40 bg-[#141114] text-red-200"
       : actionFeedback?.tone === "success"
-        ? "border-red-200 bg-red-50 text-red-700"
-        : "border-sky-200 bg-sky-50 text-sky-700";
+        ? "border-emerald-500/40 bg-[#111714] text-emerald-200"
+        : "border-sky-500/40 bg-[#11151b] text-sky-200";
   const actionFeedbackDotClassName =
     actionFeedback?.tone === "error"
-      ? "bg-red-500"
+      ? "bg-red-400"
       : actionFeedback?.tone === "success"
-        ? "bg-red-500"
-        : "bg-sky-500";
+        ? "bg-emerald-400"
+        : "bg-sky-400";
+  const ActiveTabIcon = activeAdminTabMeta.icon;
+  const adminRoleLabel = isOwner ? "OWNER" : isDeveloper ? "DEV" : isStocker ? "STOCKER" : "ADMIN";
 
   return (
-    <main className="theme-admin-shell min-h-screen overflow-x-clip bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_24%,#f5f9ff_100%)]">
-      <section className="section-shell border-b border-red-100 bg-white/90 backdrop-blur">
-        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[linear-gradient(180deg,#dc2626,#b91c1c)] text-white shadow-[0_10px_20px_rgba(220,38,38,0.18)]">
-              <i className="fi fi-ss-user-gear text-xl"></i>
-            </div>
-            <div>
-              <p className="text-xl font-semibold tracking-tight text-slate-950">Nexora Admin</p>
-              <p className="text-sm text-slate-500">
-                {mode === "sandbox"
-                  ? "Kelola sandbox payment flow terpisah dari production."
-                  : "Kelola transaksi payment gateway, katalog, dan inventory akun."}
-              </p>
-            </div>
+    <main className="theme-admin-shell min-h-screen overflow-x-clip bg-[#09090b] text-zinc-100">
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[260px_minmax(0,1fr)]">
+        {/* Persistent Desktop Sidebar */}
+        <aside className="admin-native-surface hidden border-r border-white/10 bg-[#0c0c10] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 px-5 py-4">
+            <Link href={mode === "sandbox" ? `${basePath}/` || "/" : "/"} className="flex items-center gap-2.5">
+              <Image src={rofLogo} alt="Nexora" className="h-7 w-auto" priority />
+            </Link>
+            <span
+              className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                mode === "sandbox"
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  : "border-red-500/40 bg-red-500/15 text-red-300"
+              }`}
+            >
+              {mode === "sandbox" ? "Sandbox" : "Live"}
+            </span>
           </div>
 
-          <Link
-            href={mode === "sandbox" ? `${basePath}/` || "/" : "/"}
-            className="inline-flex h-11 items-center justify-center rounded-full border border-red-200 bg-white px-5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50"
-          >
-            {mode === "sandbox" ? "Back to Sandbox" : "Back to Storefront"}
-          </Link>
-        </div>
-      </section>
+          <nav aria-label="Navigasi panel admin" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+              Menu Workspace
+            </p>
+            {ADMIN_PANEL_TABS.map((tab) => {
+              const TabIcon = tab.icon;
+              const isActive = activeAdminTab === tab.key;
+              const pendingBadgeCount = tab.key === "transaksi" ? reviewQueueSummaries.length : 0;
 
-      <section className="section-shell">
-        <div className="w-full">
-          {error ? (
-            <div className="mb-6 rounded-[24px] border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
-              {error}
-            </div>
-          ) : null}
-          {transactionStatusMessage ? (
-            <div className="mb-6 rounded-[24px] border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
-              {transactionStatusMessage}
-            </div>
-          ) : null}
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveAdminTab(tab.key)}
+                  className={`admin-native-surface flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                    isActive
+                      ? "border-red-500/35 bg-red-600/15 text-white"
+                      : "border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <TabIcon
+                      aria-hidden="true"
+                      weight={isActive ? "fill" : "duotone"}
+                      className={`h-[18px] w-[18px] shrink-0 ${isActive ? "text-red-400" : "text-zinc-500"}`}
+                    />
+                    <span>{tab.label}</span>
+                  </span>
+                  {pendingBadgeCount > 0 ? (
+                    <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-amber-300">
+                      {pendingBadgeCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
 
-          {isLoading ? (
-            <AdminPageSkeleton />
-          ) : (
-            <div className="space-y-6">
-              <div className="glass-panel rounded-[30px] p-6 shadow-sm sm:p-8">
-                <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-                  <div className="max-w-2xl">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-red-700">
-                      <i className={activeAdminTabMeta.iconClassName}></i>
-                      Tab Panel Admin
-                    </div>
-                    <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950">
+          <div className="border-t border-white/10 p-4 space-y-3">
+            <div className="rounded-xl border border-white/10 bg-[#121216] px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-xs font-semibold text-zinc-100">
+                  {user?.displayName || user?.email || "Admin"}
+                </p>
+                <span className="shrink-0 rounded bg-red-600/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-300">
+                  {adminRoleLabel}
+                </span>
+              </div>
+              {user?.email ? (
+                <p className="mt-0.5 truncate text-[11px] text-zinc-500">{user.email}</p>
+              ) : null}
+            </div>
+
+            <Link
+              href={mode === "sandbox" ? `${basePath}/` || "/" : "/"}
+              className="admin-native-surface flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#121216] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
+            >
+              <ArrowSquareOut aria-hidden="true" weight="duotone" className="h-4 w-4 text-zinc-400" />
+              <span>{mode === "sandbox" ? "Kembali ke Sandbox" : "Kembali ke Toko"}</span>
+            </Link>
+          </div>
+        </aside>
+
+        {/* Right Main Column */}
+        <div className="min-w-0 flex-1">
+          {/* Sticky Top Action Bar (Desktop & Mobile) */}
+          <header className="admin-native-surface sticky top-0 z-40 border-b border-white/10 bg-[#09090b]/90 backdrop-blur-md">
+            <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+              <div className="flex min-w-0 items-center gap-3">
+                <Link
+                  href={mode === "sandbox" ? `${basePath}/` || "/" : "/"}
+                  className="shrink-0 lg:hidden"
+                  aria-label="Kembali ke beranda"
+                >
+                  <Image src={rofLogo} alt="Nexora" className="h-6 w-auto" priority />
+                </Link>
+                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/30 bg-red-600/15 text-red-400 lg:flex">
+                  <ActiveTabIcon aria-hidden="true" weight="duotone" className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h1 className="truncate text-base font-bold tracking-tight text-white sm:text-lg">
                       {activeAdminTabMeta.label}
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 text-slate-500">
-                      {activeAdminTabMeta.description}
-                    </p>
+                    </h1>
+                    <span className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 lg:hidden">
+                      {adminRoleLabel}
+                    </span>
                   </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[40rem] xl:grid-cols-5">
-                    {ADMIN_PANEL_TABS.map((tab) => {
-                      const isActive = activeAdminTab === tab.key;
-                      return (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          onClick={() => setActiveAdminTab(tab.key)}
-                          className={`rounded-[24px] border px-4 py-4 text-left transition ${
-                            isActive
-                              ? "border-red-300 bg-red-50 shadow-sm"
-                              : "border-slate-200 bg-white hover:border-red-200 hover:bg-red-50/40"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <i className={`${tab.iconClassName} text-sm ${isActive ? "text-red-700" : "text-slate-500"}`}></i>
-                            <p className={`text-sm font-semibold ${isActive ? "text-red-800" : "text-slate-900"}`}>
-                              {tab.label}
-                            </p>
-                          </div>
-                          <p className="mt-2 text-xs leading-5 text-slate-500">{tab.description}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <p className="hidden truncate text-xs text-zinc-400 sm:block">
+                    {activeAdminTabMeta.description}
+                  </p>
                 </div>
               </div>
 
-              <div className="relative min-h-[30rem]">
-              {activeBootstrapLoading ? (
-                <>
-                  <AdminTabBootstrapPreview />
-                  <AdminTabBootstrapLoader
-                    label={activeAdminTabMeta.label}
-                    description={`Bootstrap ${activeAdminTabMeta.label.toLowerCase()} sedang diambil dari server. Tampilan panel akan muncul otomatis begitu data siap.`}
+              <div className="flex shrink-0 items-center gap-2">
+                {hasOwnerLikeAdminAccess ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsDevSessionOpen((current) => !current)}
+                    className={`admin-native-surface inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                      impersonationEmail
+                        ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
+                        : isDevSessionOpen
+                          ? "border-white/25 bg-white/10 text-white"
+                          : "border-white/10 bg-[#121216] text-zinc-300 hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    <UserSwitch aria-hidden="true" weight={impersonationEmail ? "fill" : "duotone"} className="h-4 w-4" />
+                    <span className="hidden sm:inline">
+                      {impersonationEmail ? "Sesi Aktif" : "Pinjam Sesi"}
+                    </span>
+                  </button>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => void loadAdmin()}
+                  className="admin-native-surface inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#121216] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/20 hover:text-white"
+                  title="Muat ulang data admin"
+                >
+                  <ArrowsClockwise
+                    aria-hidden="true"
+                    weight="bold"
+                    className={`h-4 w-4 ${activeBootstrapLoading ? "animate-spin text-red-400" : ""}`}
                   />
-                </>
-              ) : (
-              <>
-              {isFinanceTabActive ? (
-              <div className="glass-panel rounded-[30px] p-6 shadow-sm sm:p-8">
-                <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-                  <div className="max-w-2xl">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-red-700">
-                      <i className="fi fi-ss-chart-line-up"></i>
-                      Panel Keuangan
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
+
+                <Link
+                  href={mode === "sandbox" ? `${basePath}/` || "/" : "/"}
+                  className="admin-native-surface inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#121216] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/20 hover:text-white lg:hidden"
+                >
+                  <ArrowSquareOut aria-hidden="true" weight="duotone" className="h-4 w-4" />
+                  <span>Toko</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Active Impersonation Strip */}
+            {impersonationEmail && !isDevSessionOpen ? (
+              <div className="border-t border-cyan-500/20 bg-cyan-500/10 px-4 py-2 sm:px-6 lg:px-8">
+                <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 text-xs text-cyan-200">
+                  <span>
+                    Sedang meminjam sesi <strong className="font-bold text-white">{impersonationEmail}</strong>. Buka storefront untuk menguji alur pelanggan ini.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={developerSessionSubmitting}
+                    onClick={() => void handleStopDeveloperSession()}
+                    className="admin-native-surface rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-semibold text-cyan-100 transition hover:bg-cyan-500/30 disabled:opacity-60"
+                  >
+                    Akhiri Sesi
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Collapsible Developer Session ("Pinjam Sesi") Drawer */}
+            {hasOwnerLikeAdminAccess && isDevSessionOpen ? (
+              <div className="border-t border-white/10 bg-[#101015] px-4 py-4 sm:px-6 lg:px-8">
+                <div className="mx-auto max-w-[1400px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <UserSwitch aria-hidden="true" weight="duotone" className="h-4 w-4 text-red-400" />
+                      <p className="text-sm font-semibold text-white">Pinjam Sesi User (Supabase)</p>
                     </div>
-                    <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950">Ringkasan omset dan keuntungan dipisah dalam satu panel khusus</h2>
-                    <p className="mt-2 text-sm leading-6 text-slate-500">
-                      Data bisa dilihat untuk keseluruhan transaksi sukses, per bulan, atau per 2 minggu berdasarkan waktu WIB.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsDevSessionOpen(false)}
+                      aria-label="Tutup panel pinjam sesi"
+                      className="admin-native-surface inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:bg-white/5 hover:text-white"
+                    >
+                      <XPhosphor aria-hidden="true" className="h-4 w-4" />
+                    </button>
                   </div>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    Uji katalog, checkout, dan tracking sebagai user tertentu tanpa logout dari akun admin.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                    <input
+                      type="email"
+                      value={developerSessionEmail}
+                      onChange={(event) => setDeveloperSessionEmail(event.target.value)}
+                      placeholder="Masukkan email user target (contoh@domain.com)"
+                      className="admin-native-surface h-10 w-full flex-1 rounded-xl border border-white/15 bg-[#09090b] px-3.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-red-500/60"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={developerSessionSubmitting}
+                        onClick={() => void handleStartDeveloperSession()}
+                        className="admin-native-surface inline-flex h-10 items-center justify-center rounded-xl bg-red-600 px-4 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-60"
+                      >
+                        {developerSessionSubmitting ? "Memproses..." : "Pinjam Sesi"}
+                      </button>
+                      {impersonationEmail ? (
+                        <button
+                          type="button"
+                          disabled={developerSessionSubmitting}
+                          onClick={() => void handleStopDeveloperSession()}
+                          className="admin-native-surface inline-flex h-10 items-center justify-center rounded-xl border border-white/15 bg-[#18181f] px-4 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 disabled:opacity-60"
+                        >
+                          Hentikan
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  {developerSessionMessage ? (
+                    <p className="mt-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200">
+                      {developerSessionMessage}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Mobile Horizontal Scrollable Tab Bar */}
+            <div className="border-t border-white/10 px-3 py-2 lg:hidden">
+              <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {ADMIN_PANEL_TABS.map((tab) => {
+                  const TabIcon = tab.icon;
+                  const isActive = activeAdminTab === tab.key;
+                  const pendingBadgeCount = tab.key === "transaksi" ? reviewQueueSummaries.length : 0;
+
+                  return (
+                    <button
+                      key={`mobile-tab-${tab.key}`}
+                      type="button"
+                      onClick={() => setActiveAdminTab(tab.key)}
+                      className={`admin-native-surface inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        isActive
+                          ? "border-red-500/40 bg-red-600/20 text-white"
+                          : "border-white/10 bg-[#121216] text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <TabIcon
+                        aria-hidden="true"
+                        weight={isActive ? "fill" : "duotone"}
+                        className={`h-4 w-4 ${isActive ? "text-red-400" : "text-zinc-500"}`}
+                      />
+                      <span>{tab.label}</span>
+                      {pendingBadgeCount > 0 ? (
+                        <span className="rounded-full bg-amber-500/20 px-1.5 text-[10px] font-bold tabular-nums text-amber-300">
+                          {pendingBadgeCount}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </header>
+
+          {/* Main Workspace Content */}
+          <section className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+            <div className="w-full">
+              {error ? (
+                <div className="admin-native-surface mb-5 rounded-2xl border border-red-500/35 bg-red-500/10 px-4 py-3.5 text-sm font-medium text-red-200">
+                  {error}
+                </div>
+              ) : null}
+              {transactionStatusMessage ? (
+                <div className="admin-native-surface mb-5 flex items-center gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3.5 text-sm font-medium text-emerald-200">
+                  <CheckCircle aria-hidden="true" weight="fill" className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>{transactionStatusMessage}</span>
+                </div>
+              ) : null}
+
+              {isLoading ? (
+                <AdminPageSkeleton />
+              ) : (
+                <div className="space-y-6">
+                  <div className="relative min-h-[30rem]">
+                  {activeBootstrapLoading ? (
+                    <>
+                      <AdminTabBootstrapPreview />
+                      <AdminTabBootstrapLoader
+                        label={activeAdminTabMeta.label}
+                        description={`Bootstrap ${activeAdminTabMeta.label.toLowerCase()} sedang diambil dari server. Tampilan panel akan muncul otomatis begitu data siap.`}
+                      />
+                    </>
+                  ) : (
+                  <>
+                  {isFinanceTabActive ? (
+                  <div className="glass-panel rounded-2xl border border-white/10 p-5 sm:p-6">
+                    <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                      <div className="max-w-xl">
+                        <h2 className="text-lg font-bold tracking-tight text-slate-950">Rekap Omzet & Keuntungan</h2>
+                        <p className="mt-1 text-xs leading-5 text-slate-500">
+                          Filter transaksi sukses berdasarkan keseluruhan, per bulan, atau per 2 minggu (WIB).
+                        </p>
+                      </div>
 
                   <div className="grid gap-3 sm:grid-cols-3 xl:min-w-[28rem]">
                     {[
@@ -4624,7 +4867,7 @@ export function AdminPage({
                     </div>
                   </div>
 
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 tabular-nums">
                     <div className="rounded-[26px] border border-slate-200 bg-white p-5 shadow-sm">
                       <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-700">Transaksi Sukses</p>
                       <p className="mt-3 text-2xl font-black tracking-tight text-slate-950">
@@ -4686,74 +4929,47 @@ export function AdminPage({
 
               {!isFinanceTabActive ? (
               <>
-              {isTransactionTabActive && isDeveloper ? (
-                <div className="glass-panel rounded-[30px] p-6 shadow-sm sm:p-8">
-                  <div className="mb-6 flex items-center gap-3">
-                    <i className="fi fi-ss-user-gear text-red-600"></i>
-                    <h2 className="text-xl font-semibold text-slate-950">Developer Session</h2>
-                  </div>
-                  <p className="text-sm text-slate-500">
-                    Pinjam sesi user untuk testing alur storefront tanpa logout dari akun developer. Target diambil dari profil user Supabase.
-                  </p>
-                  <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_auto] xl:items-end">
-                    <label className="block">
-                      <span className="mb-2 block text-sm font-medium text-slate-800">Email user target</span>
-                      <input
-                        type="email"
-                        value={developerSessionEmail}
-                        onChange={(event) => setDeveloperSessionEmail(event.target.value)}
-                        placeholder="contoh@domain.com"
-                        className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none focus:border-red-400 focus:ring-4 focus:ring-red-100"
-                      />
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={developerSessionSubmitting}
-                        onClick={() => void handleStartDeveloperSession()}
-                        className="rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
-                      >
-                        {developerSessionSubmitting ? "Memproses..." : "Pinjam Sesi"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={developerSessionSubmitting || !impersonationEmail}
-                        onClick={() => void handleStopDeveloperSession()}
-                        className="rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 disabled:opacity-60"
-                      >
-                        Hentikan
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-4 rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                    <p className="font-semibold text-slate-900">Status sesi</p>
-                    <p className="mt-1">
-                      {impersonationEmail
-                        ? `Sedang meminjam sesi user ${impersonationEmail}. Buka katalog, checkout, tracking, atau account untuk menguji alur user target.`
-                        : "Belum ada sesi user yang dipinjam."}
-                    </p>
-                  </div>
-                  {developerSessionMessage ? (
-                    <div className="mt-4 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-                      {developerSessionMessage}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
               <div className="grid gap-6 overflow-x-clip">
               <div className="grid min-w-0 gap-6">
                 {isCmsTabActive ? (
-                <div className="glass-panel min-w-0 overflow-x-hidden rounded-[30px] p-6 shadow-sm sm:p-8">
-                  <div className="mb-6 flex items-center gap-3">
-                    <i className="fi fi-ss-layout-fluid text-red-600"></i>
-                    <h2 className="text-xl font-semibold text-slate-950">Homepage CMS</h2>
+                <div className="glass-panel min-w-0 overflow-x-hidden rounded-2xl border border-white/10 p-5 sm:p-6">
+                  <div className="mb-5 flex flex-col gap-4 border-b border-white/10 pb-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                      <h2 className="text-lg font-bold tracking-tight text-slate-950">Pengaturan Konten Beranda</h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Pilih kategori di bawah agar pengeditan lebih cepat tanpa scroll panjang.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { key: "hero", label: "Hero & Banner" },
+                          { key: "stats_popup", label: "Statistik & Pop-Up" },
+                          { key: "footer_contact", label: "Kontak & Footer" },
+                          { key: "reseller_voucher", label: "Reseller, Role & Voucher" },
+                        ] as const
+                      ).map((section) => {
+                        const active = activeCmsSection === section.key;
+                        return (
+                          <button
+                            key={section.key}
+                            type="button"
+                            onClick={() => setActiveCmsSection(section.key)}
+                            className={`admin-native-surface rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                              active
+                                ? "border-red-500/40 bg-red-600/20 text-white"
+                                : "border-white/10 bg-[#18181f] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                            }`}
+                          >
+                            {section.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <p className="mb-4 text-sm text-slate-500">
-                    Kelola konten hero beranda, angka statistik yang ditampilkan, dan pop up banner promosi khusus storefront.
-                  </p>
 
-                  <div className="max-h-[62rem] space-y-6 overflow-x-hidden overflow-y-auto pr-1">
+                  <div className="space-y-6">
+                    <div className={activeCmsSection === "hero" ? "space-y-6" : "hidden"}>
                     <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
                       <p className="text-sm font-semibold text-slate-950">Hero Section Beranda</p>
                       <p className="mt-1 text-xs text-slate-500">
@@ -5014,7 +5230,9 @@ export function AdminPage({
                         </div>
                       </div>
                     </div>
+                    </div>
 
+                    <div className={activeCmsSection === "stats_popup" ? "space-y-6" : "hidden"}>
                     <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
                       <p className="text-sm font-semibold text-slate-950">Angka Statistik Beranda</p>
                       <p className="mt-1 text-xs text-slate-500">Nilai transaksi akan ditambahkan ke angka live sistem. Kosongkan field jika ingin menampilkan hitungan live murni.</p>
@@ -5150,7 +5368,9 @@ export function AdminPage({
                         </div>
                       </div>
                     </div>
+                    </div>
 
+                    <div className={activeCmsSection === "reseller_voucher" ? "space-y-6" : "hidden"}>
                     <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
                       <div className="flex items-start justify-between gap-4">
                         <div>
@@ -5251,7 +5471,9 @@ export function AdminPage({
                         />
                       </label>
                     </div>
+                    </div>
 
+                    <div className={activeCmsSection === "footer_contact" ? "space-y-6" : "hidden"}>
                     <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
                       <p className="text-sm font-semibold text-slate-950">Support & Footer</p>
                       <p className="mt-1 text-xs text-slate-500">
@@ -5435,28 +5657,32 @@ export function AdminPage({
                         </div>
                       </div>
                     </div>
+                    </div>
 
+                    <div className={activeCmsSection === "reseller_voucher" ? "space-y-6" : "hidden"}>
                     <RoleAssignmentPanel
                       submitting={roleSubmitting}
                       successMessage={roleSuccessMessage}
                       onSubmit={handleAssignPanelRole}
                     />
+                    </div>
 
-                    <div className="flex justify-end">
+                    <div className="flex justify-end border-t border-white/10 pt-4">
                       <button
                         type="button"
                         onClick={() => void handleSaveHomeCms()}
                         disabled={cmsSubmitting}
-                        className="rounded-full bg-red-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                        className="admin-native-surface inline-flex h-11 items-center gap-2 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-60"
                       >
-                        {cmsSubmitting ? "Menyimpan CMS..." : isHomeCmsDirty ? "Simpan Perubahan CMS" : "Simpan CMS Beranda"}
+                        <FloppyDisk aria-hidden="true" weight="duotone" className="h-4 w-4" />
+                        <span>{cmsSubmitting ? "Menyimpan CMS..." : isHomeCmsDirty ? "Simpan Perubahan CMS" : "Simpan CMS Beranda"}</span>
                       </button>
                     </div>
                   </div>
                 </div>
                 ) : null}
-                {isCmsTabActive ? (
-                <div className="glass-panel rounded-[30px] p-6 shadow-sm sm:p-8">
+                {isCmsTabActive && activeCmsSection === "reseller_voucher" ? (
+                <div className="glass-panel rounded-2xl border border-white/10 p-5 sm:p-6">
                   <div className="mb-6 flex items-center gap-3">
                     <i className="fi fi-ss-database text-red-600"></i>
                     <h2 className="text-xl font-semibold text-slate-950">Voucher Promo</h2>
@@ -6918,36 +7144,60 @@ export function AdminPage({
           )}
         </div>
       </section>
+        </div>
+      </div>
+
+      {/* Sticky Unsaved CMS Save Bar */}
+      {isCmsTabActive && isHomeCmsDirty ? (
+        <div className="admin-native-surface fixed inset-x-0 bottom-4 z-50 px-4 lg:left-[260px]">
+          <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/35 bg-[#121216]/95 px-4 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.65)] backdrop-blur-md">
+            <div className="flex items-center gap-2.5 text-sm text-zinc-200">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+              <span>Ada perubahan CMS yang belum disimpan.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSaveHomeCms()}
+              disabled={cmsSubmitting}
+              className="admin-native-surface inline-flex h-9 items-center gap-2 rounded-xl bg-red-600 px-4 text-xs font-bold text-white transition hover:bg-red-500 disabled:opacity-60"
+            >
+              <FloppyDisk aria-hidden="true" weight="duotone" className="h-4 w-4" />
+              <span>{cmsSubmitting ? "Menyimpan..." : "Simpan Perubahan CMS"}</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {confirmDialog.isOpen && typeof document !== "undefined"
         ? createPortal(
             <div
-              className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-[2px]"
+              className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
               onClick={() => resolveConfirmation(false)}
             >
               <div
                 role="dialog"
                 aria-modal="true"
                 aria-label={confirmDialog.title}
-                className="w-full max-w-md rounded-[28px] border border-slate-200 bg-white p-6 shadow-[0_30px_80px_rgba(15,23,42,0.28)]"
+                className="admin-native-surface w-full max-w-md rounded-2xl border border-white/15 bg-[#121216] p-6 text-zinc-100 shadow-[0_30px_80px_rgba(0,0,0,0.65)]"
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-600">
+                <div className="inline-flex rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">
                   Konfirmasi Aksi
                 </div>
-                <h3 className="mt-4 text-xl font-semibold text-slate-950">{confirmDialog.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-500">{confirmDialog.description}</p>
-                <div className="mt-6 flex flex-wrap justify-end gap-3">
+                <h3 className="mt-3 text-lg font-bold text-white">{confirmDialog.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-zinc-400">{confirmDialog.description}</p>
+                <div className="mt-6 flex flex-wrap justify-end gap-2.5">
                   <button
                     type="button"
                     onClick={() => resolveConfirmation(false)}
-                    className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="admin-native-surface rounded-xl border border-white/15 bg-[#18181f] px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-white/10"
                   >
                     {confirmDialog.cancelLabel}
                   </button>
                   <button
                     type="button"
                     onClick={() => resolveConfirmation(true)}
-                    className={`rounded-full px-4 py-2 text-sm font-semibold text-white transition ${confirmButtonClassName}`}
+                    className={`admin-native-surface rounded-xl px-4 py-2 text-sm font-semibold text-white transition ${confirmButtonClassName}`}
                   >
                     {confirmDialog.confirmLabel}
                   </button>
@@ -6963,7 +7213,7 @@ export function AdminPage({
               <div
                 role={actionFeedback.tone === "error" ? "alert" : "status"}
                 aria-live="polite"
-                className={`pointer-events-auto rounded-[24px] border bg-white p-4 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ${actionFeedbackAccentClassName}`}
+                className={`admin-native-surface pointer-events-auto rounded-2xl border p-4 shadow-[0_24px_60px_rgba(0,0,0,0.55)] ${actionFeedbackAccentClassName}`}
               >
                 <div className="flex items-start gap-3">
                   <span
