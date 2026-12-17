@@ -2,6 +2,7 @@ import type {
   Cart,
   CartItem,
   AuthenticatedUser,
+  ExternalSupplierConfig,
   InventoryAccount,
   Order,
   PaymentSandboxConfig,
@@ -68,6 +69,7 @@ export type DataStore = {
   getVisitorCount(): Promise<number>;
   getPaymentSandboxConfig(): Promise<PaymentSandboxConfig>;
   getHomeCmsConfig(): Promise<HomeCmsConfig>;
+  getExternalSuppliers(): Promise<ExternalSupplierConfig[]>;
   getUserProfile(uid: string): Promise<UserProfile | null>;
   getUserProfileAnyMode(uid: string): Promise<UserProfile | null>;
   getUserProfileByEmail(email: string): Promise<UserProfile | null>;
@@ -111,6 +113,7 @@ export type DataStore = {
   releaseReservedInventoryForOrder(orderId: string): Promise<void>;
   savePaymentSandboxConfig(config: PaymentSandboxConfig): Promise<void>;
   saveHomeCmsConfig(config: HomeCmsConfig): Promise<void>;
+  saveExternalSuppliers(suppliers: ExternalSupplierConfig[]): Promise<void>;
   saveVoucher(voucher: Voucher): Promise<void>;
   deleteVoucher(voucherId: string): Promise<void>;
   incrementVisitorCount(): Promise<number>;

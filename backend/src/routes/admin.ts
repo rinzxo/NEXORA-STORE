@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SUPPLIER_BASE_URLS,
+  fetchExternalSupplierProducts,
+  testExternalSupplierConnection,
+  toPublicExternalSupplier,
+} from "../services/external-supplier-service";
 import { createHash } from "node:crypto";
 import { Router } from "express";
 import { calculateCart } from "../data";
@@ -29,6 +35,8 @@ import type {
   AdminTransactionDetail,
   AdminTransactionSummary,
   AdminTransactionsBootstrap,
+  ExternalSupplierConfig,
+  ExternalSupplierProvider,
   HomeCmsConfig,
   InventoryAccount,
   Order,
@@ -1508,6 +1516,10 @@ export function createAdminRouter(runtime: Runtime) {
         : request.body.stockSource === "database"
           ? "database"
           : currentProduct.stockSource ?? "database";
+    const nextApiSupplierId =
+      request.body.apiSupplierId !== undefined
+        ? String(request.body.apiSupplierId ?? "").trim() || null
+        : currentProduct.apiSupplierId ?? null;
     const nextApiProductId =
       request.body.apiProductId != null
         ? String(request.body.apiProductId).trim() || null
@@ -1582,6 +1594,7 @@ export function createAdminRouter(runtime: Runtime) {
       description: nextDescription,
       outputDescription: nextOutputDescription,
       stockSource: nextStockSource,
+      apiSupplierId: nextApiSupplierId,
       apiProductId: nextApiProductId,
     };
 
@@ -2301,6 +2314,189 @@ export function createAdminRouter(runtime: Runtime) {
       removedCount: result.removedCount,
       remainingAvailable: result.stockSnapshot.available,
       stockSnapshot: result.stockSnapshot,
+    });
+  }));
+
+  // External Supplier API Management (Rofers, Preflix, VIP Supply)
+  router.get("/suppliers", requireAdminPanelAccess, asyncHandler(async (_request, response) => {
+    const suppliers = await runtime.store.getExternalSuppliers();
+    response.json({
+      suppliers: suppliers.map(toPublicExternalSupplier),
+    });
+  }));
+
+  router.post("/suppliers", requireOwnerAdminAccess, asyncHandler(async (request, response) => {
+    const rawProvider = String(request.body?.provider ?? "").trim().toLowerCase();
+    if (rawProvider !== "rofers" && rawProvider !== "preflix" && rawProvider !== "vipsupply") {
+      response.status(400).json({ message: "Provider tidak valid. Pilih rofers, preflix, atau vipsupply." });
+      return;
+    }
+    const provider = rawProvider as ExternalSupplierProvider;
+    const name = sanitizePlainText(request.body?.name, { maxLength: 80 });
+    if (!name) {
+      response.status(400).json({ message: "Nama koneksi API wajib diisi." });
+      return;
+    }
+    const baseUrl = sanitizePlainText(request.body?.baseUrl, { maxLength: 240 }) || DEFAULT_SUPPLIER_BASE_URLS[provider];
+    if (!/^https?:\/\//i.test(baseUrl)) {
+      response.status(400).json({ message: "Base URL harus diawali http:// atau https://." });
+      return;
+    }
+
+    const existingList = await runtime.store.getExternalSuppliers();
+    const requestedId = String(request.body?.id ?? "").trim();
+    const existing = requestedId ? existingList.find((entry) => entry.id === requestedId) : null;
+    const rawApiKey = String(request.body?.apiKey ?? "").trim();
+    const apiKey = rawApiKey || existing?.apiKey || "";
+    if (!apiKey) {
+      response.status(400).json({ message: "API Key wajib diisi." });
+      return;
+    }
+    const userId = sanitizePlainText(request.body?.userId, { maxLength: 120 }) || null;
+    if (provider === "preflix" && !userId) {
+      response.status(400).json({ message: "ID User (id_user) wajib diisi untuk API Preflix." });
+      return;
+    }
+
+    const nextSupplier: ExternalSupplierConfig = {
+      id: existing?.id || createId("sup"),
+      name,
+      provider,
+      baseUrl,
+      apiKey,
+      userId,
+      enabled: request.body?.enabled === undefined ? true : Boolean(request.body.enabled),
+      updatedAt: nowIso(),
+    };
+
+    const nextList = existing
+      ? existingList.map((entry) => (entry.id === existing.id ? nextSupplier : entry))
+      : [...existingList, nextSupplier];
+
+    await runtime.store.saveExternalSuppliers(nextList);
+    response.status(existing ? 200 : 201).json({
+      supplier: toPublicExternalSupplier(nextSupplier),
+      suppliers: nextList.map(toPublicExternalSupplier),
+    });
+  }));
+
+  router.delete("/suppliers/:id", requireOwnerAdminAccess, asyncHandler(async (request, response) => {
+    const supplierId = String(request.params.id ?? "").trim();
+    const existingList = await runtime.store.getExternalSuppliers();
+    const nextList = existingList.filter((entry) => entry.id !== supplierId);
+    if (nextList.length === existingList.length) {
+      response.status(404).json({ message: "Supplier API tidak ditemukan." });
+      return;
+    }
+    await runtime.store.saveExternalSuppliers(nextList);
+    response.json({ ok: true, suppliers: nextList.map(toPublicExternalSupplier) });
+  }));
+
+  router.post("/suppliers/:id/test", requireAdminPanelAccess, asyncHandler(async (request, response) => {
+    const supplierId = String(request.params.id ?? "").trim();
+    const suppliers = await runtime.store.getExternalSuppliers();
+    const supplier = suppliers.find((entry) => entry.id === supplierId);
+    if (!supplier) {
+      response.status(404).json({ message: "Supplier API tidak ditemukan." });
+      return;
+    }
+    const result = await testExternalSupplierConnection(supplier);
+    response.status(result.ok ? 200 : 400).json(result);
+  }));
+
+  router.get("/suppliers/:id/products", requireAdminPanelAccess, asyncHandler(async (request, response) => {
+    const supplierId = String(request.params.id ?? "").trim();
+    const query = sanitizePlainText(request.query.q, { maxLength: 80 });
+    const suppliers = await runtime.store.getExternalSuppliers();
+    const supplier = suppliers.find((entry) => entry.id === supplierId);
+    if (!supplier) {
+      response.status(404).json({ message: "Supplier API tidak ditemukan." });
+      return;
+    }
+    const result = await fetchExternalSupplierProducts(supplier, query);
+    if (!result.ok) {
+      response.status(400).json({ message: result.message });
+      return;
+    }
+    response.json({ products: result.products });
+  }));
+
+  router.post("/suppliers/:id/import-product", requireOwnerAdminAccess, asyncHandler(async (request, response) => {
+    const supplierId = String(request.params.id ?? "").trim();
+    const suppliers = await runtime.store.getExternalSuppliers();
+    const supplier = suppliers.find((entry) => entry.id === supplierId);
+    if (!supplier) {
+      response.status(404).json({ message: "Supplier API tidak ditemukan." });
+      return;
+    }
+
+    const apiProductId = sanitizePlainText(request.body?.apiProductId, { maxLength: 120 });
+    const name = sanitizePlainText(request.body?.name, { maxLength: 140 });
+    const category = sanitizePlainText(request.body?.category, { maxLength: 60 }) || "Digital";
+    const costPrice = Math.max(0, Math.round(Number(request.body?.costPrice ?? 0) || 0));
+    const sellPrice = Math.max(0, Math.round(Number(request.body?.price ?? 0) || 0));
+    const stockCount = Math.max(0, Math.floor(Number(request.body?.stock ?? 0) || 0));
+
+    if (!apiProductId || !name || sellPrice <= 0) {
+      response.status(400).json({ message: "ID produk supplier, nama, dan harga jual valid wajib diisi." });
+      return;
+    }
+
+    const products = await runtime.store.getProducts();
+    const existing = products.find(
+      (p) => p.stockSource === "api" && p.apiSupplierId === supplier.id && p.apiProductId === apiProductId,
+    );
+
+    const nextProduct: Product = existing
+      ? {
+          ...existing,
+          name,
+          category,
+          price: sellPrice,
+          costPrice,
+          modal: costPrice,
+          compareAtPrice: Math.max(existing.compareAtPrice, sellPrice),
+          stockSource: "api",
+          apiSupplierId: supplier.id,
+          apiProductId,
+          stockCount: Math.max(stockCount, 1),
+          stockStatus: stockCount > 3 ? "ready" : "limited",
+          active: true,
+        }
+      : {
+          id: createId("prod"),
+          name,
+          category,
+          sellerName: "Nexora Store",
+          active: true,
+          price: sellPrice,
+          costPrice,
+          modal: costPrice,
+          compareAtPrice: sellPrice,
+          billingPeriod: "1 Bulan",
+          deliverySpeed: "Instan otomatis",
+          stockStatus: stockCount > 3 ? "ready" : "limited",
+          stockCount: Math.max(stockCount, 1),
+          rating: 4.9,
+          reviewCount: 0,
+          purchaseCount: 0,
+          resellerPrice: null,
+          featured: false,
+          highlight: `Stok otomatis via ${supplier.name}`,
+          iconKey: "package",
+          productLogoUrl: null,
+          description: `${name} diproses otomatis setelah pembayaran lunas.`,
+          outputDescription: null,
+          stockSource: "api",
+          apiSupplierId: supplier.id,
+          apiProductId,
+        };
+
+    await runtime.store.saveProduct(nextProduct);
+    response.status(existing ? 200 : 201).json({
+      ok: true,
+      updated: Boolean(existing),
+      product: nextProduct,
     });
   }));
 

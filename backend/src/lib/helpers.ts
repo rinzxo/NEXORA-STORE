@@ -11,6 +11,7 @@ import type {
 } from "../services/store";
 import type { DataStoreProvider } from "../services/firestore-toggle";
 import type { VipSupplyService } from "../services/vipsupply-service";
+import { createExternalSupplierOrder } from "../services/external-supplier-service";
 import type {
   AuthenticatedUser,
   Cart,
@@ -1182,20 +1183,51 @@ export async function finalizeSuccessfulOrder(
     }
   }
 
-  // Fulfill API items via VIP Supply API
+  // Fulfill API items via configured External Supplier API (Rofers / Preflix / VIP Supply)
   const apiDeliveredCredentials: DeliveredCredential[] = [];
   const apiDeliveredAccounts: DeliveredAccount[] = [];
   let apiFailureMessage: string | null = null;
 
   if (apiItems.length > 0) {
     const targetNumber = reservingOrder.customerWhatsapp || reservingOrder.customerEmail || "081200000000";
+    const configuredSuppliers = await runtime.store.getExternalSuppliers();
+    const enabledSuppliers = configuredSuppliers.filter((entry) => entry.enabled);
+
     for (const item of apiItems) {
       const product = productMap.get(item.productId);
       const apiSku = product?.apiProductId?.trim() || product?.id || item.productId;
       const quantity = Math.max(1, item.quantity);
 
-      if (!runtime.vipsupplyService) {
-        apiFailureMessage = "Layanan VIP Supply API belum aktif di server.";
+      const matchedSupplier = product?.apiSupplierId
+        ? enabledSuppliers.find((entry) => entry.id === product.apiSupplierId) ?? null
+        : enabledSuppliers[0] ?? null;
+
+      if (matchedSupplier) {
+        const result = await createExternalSupplierOrder(matchedSupplier, {
+          localProductId: item.productId,
+          localProductName: product?.name ?? "Akun Digital",
+          outputDescription: product?.outputDescription ?? null,
+          apiProductId: apiSku,
+          quantity,
+          orderId: reservingOrder.id,
+          customerEmail: reservingOrder.customerEmail ?? null,
+          customerWhatsapp: targetNumber,
+        });
+
+        if (!result.ok) {
+          apiFailureMessage = `Gagal order ke ${matchedSupplier.name} (${product?.name ?? item.productId}): ${result.message}`;
+          break;
+        }
+
+        apiDeliveredCredentials.push(...result.credentials);
+        apiDeliveredAccounts.push(...result.accounts);
+        continue;
+      }
+
+      if (!runtime.vipsupplyService || !runtime.vipsupplyService.isEnabled()) {
+        apiFailureMessage = product?.apiSupplierId
+          ? `Supplier API (${product.apiSupplierId}) tidak aktif atau tidak ditemukan.`
+          : "Belum ada Supplier API aktif di Panel Admin (atau VIP Supply belum dikonfigurasi).";
         break;
       }
 

@@ -7,6 +7,7 @@ import { createId, nowIso } from "../lib/utils";
 import type {
   Cart,
   CartItem,
+  ExternalSupplierConfig,
   HomeCmsConfig,
   InventoryAccount,
   Order,
@@ -140,6 +141,7 @@ function applyStockToProducts(products: Product[], inventoryAccounts: InventoryA
       ...product,
       active: product.active ?? true,
       stockSource: product.stockSource ?? "database",
+      apiSupplierId: product.apiSupplierId ?? null,
       apiProductId: product.apiProductId ?? null,
       stockCount,
       stockStatus,
@@ -165,6 +167,7 @@ function applyStockSnapshotsToProducts(products: Product[], snapshots: StockSnap
       ...product,
       active: product.active ?? true,
       stockSource: product.stockSource ?? "database",
+      apiSupplierId: product.apiSupplierId ?? null,
       apiProductId: product.apiProductId ?? null,
       stockCount,
       stockStatus,
@@ -623,6 +626,11 @@ export function createSupabaseDataStore(mode: RuntimeMode = "production"): DataS
       return clone(await getHomeCmsConfigRaw());
     },
 
+    async getExternalSuppliers() {
+      const doc = await client.getDocument<{ items?: ExternalSupplierConfig[] }>("system", "externalSuppliers");
+      return clone(Array.isArray(doc?.items) ? doc.items : []);
+    },
+
     async getUserProfile(uid: string) {
       return clone(await client.getDocument<UserProfile>("users", uid));
     },
@@ -868,6 +876,10 @@ export function createSupabaseDataStore(mode: RuntimeMode = "production"): DataS
 
     async saveHomeCmsConfig(config: HomeCmsConfig) {
       await client.upsertDocument("system", "homeCmsConfig", config);
+    },
+
+    async saveExternalSuppliers(suppliers: ExternalSupplierConfig[]) {
+      await client.upsertDocument("system", "externalSuppliers", { items: clone(suppliers) });
     },
 
     async saveVoucher(voucher: Voucher) {

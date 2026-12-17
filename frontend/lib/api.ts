@@ -11,6 +11,9 @@ import type {
   Cart,
   Category,
   CheckoutPaymentPreview,
+  ExternalSupplierProduct,
+  ExternalSupplierProvider,
+  ExternalSupplierPublicConfig,
   HomeCmsConfig,
   InventoryAccount,
   Order,
@@ -1056,6 +1059,7 @@ export function updateAdminProduct(
     description?: string;
     outputDescription?: string | null;
     stockSource?: "database" | "api";
+    apiSupplierId?: string | null;
     apiProductId?: string | null;
     active?: boolean;
     featured?: boolean;
@@ -1231,5 +1235,89 @@ export function fetchAdminLeaderboardSummary(mode: StoreMode = "production") {
     `/leaderboard/admin/summary`,
     mode,
     { method: "GET" }
+  );
+}
+
+export function getExternalSuppliers(mode: StoreMode = "production") {
+  return modeAdminRequest<{ suppliers: ExternalSupplierPublicConfig[] }>(
+    "/admin/suppliers",
+    mode,
+    { method: "GET" },
+  );
+}
+
+export function saveExternalSupplier(
+  payload: {
+    id?: string;
+    name: string;
+    provider: ExternalSupplierProvider;
+    baseUrl: string;
+    apiKey?: string;
+    userId?: string | null;
+    enabled?: boolean;
+  },
+  mode: StoreMode = "production",
+) {
+  return modeAdminRequest<{
+    supplier: ExternalSupplierPublicConfig;
+    suppliers: ExternalSupplierPublicConfig[];
+  }>("/admin/suppliers", mode, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteExternalSupplier(supplierId: string, mode: StoreMode = "production") {
+  return modeAdminRequest<{ ok: boolean; suppliers: ExternalSupplierPublicConfig[] }>(
+    `/admin/suppliers/${encodeURIComponent(supplierId)}`,
+    mode,
+    { method: "DELETE" },
+  );
+}
+
+export function testExternalSupplier(supplierId: string, mode: StoreMode = "production") {
+  return modeAdminRequest<{
+    ok: boolean;
+    message: string;
+    balance?: number | null;
+    productCount?: number | null;
+  }>(`/admin/suppliers/${encodeURIComponent(supplierId)}/test`, mode, {
+    method: "POST",
+  });
+}
+
+export function getExternalSupplierProducts(
+  supplierId: string,
+  query = "",
+  mode: StoreMode = "production",
+) {
+  const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  return modeAdminRequest<{ products: ExternalSupplierProduct[] }>(
+    `/admin/suppliers/${encodeURIComponent(supplierId)}/products${qs}`,
+    mode,
+    { method: "GET" },
+  );
+}
+
+export function importExternalSupplierProduct(
+  supplierId: string,
+  payload: {
+    apiProductId: string;
+    name: string;
+    category: string;
+    costPrice: number;
+    price: number;
+    stock: number;
+  },
+  mode: StoreMode = "production",
+) {
+  clearStorefrontBootstrapCache();
+  return modeAdminRequest<{ ok: boolean; updated: boolean; product: Product }>(
+    `/admin/suppliers/${encodeURIComponent(supplierId)}/import-product`,
+    mode,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
   );
 }

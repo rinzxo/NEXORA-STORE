@@ -8,6 +8,7 @@ import { createId, nowIso } from "../lib/utils";
 import type {
   Cart,
   CartItem,
+  ExternalSupplierConfig,
   HomeCmsConfig,
   InventoryAccount,
   Order,
@@ -141,6 +142,7 @@ function applyStockToProducts(products: Product[], inventoryAccounts: InventoryA
       ...product,
       active: product.active ?? true,
       stockSource: product.stockSource ?? "database",
+      apiSupplierId: product.apiSupplierId ?? null,
       apiProductId: product.apiProductId ?? null,
       stockCount,
       stockStatus,
@@ -163,6 +165,7 @@ export function createLocalDataStore(mode: RuntimeMode = "production"): DataStor
     updatedAt: null,
   };
   let homeCmsConfig = clone(DEFAULT_HOME_CMS_CONFIG);
+  let externalSuppliers: ExternalSupplierConfig[] = [];
   let visitorCount = 0;
   const users = new Map<string, UserProfile>();
 
@@ -386,6 +389,10 @@ export function createLocalDataStore(mode: RuntimeMode = "production"): DataStor
 
     async getHomeCmsConfig() {
       return clone(homeCmsConfig);
+    },
+
+    async getExternalSuppliers() {
+      return clone(externalSuppliers);
     },
 
     async getUserProfile(uid: string) {
@@ -624,6 +631,10 @@ export function createLocalDataStore(mode: RuntimeMode = "production"): DataStor
 
     async saveHomeCmsConfig(config: HomeCmsConfig) {
       homeCmsConfig = clone(config);
+    },
+
+    async saveExternalSuppliers(suppliers: ExternalSupplierConfig[]) {
+      externalSuppliers = clone(suppliers);
     },
 
     async saveVoucher(voucher: Voucher) {

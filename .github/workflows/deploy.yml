@@ -1,0 +1,29 @@
+name: Auto Deploy Nexora Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Nexora Backend ke VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            set -e
+            cd /var/www/nexora-store
+            git pull origin main
+            cd /var/www/nexora-store/backend
+            npm install --no-audit --no-fund
+            npm run build
+            pm2 restart nexora-backend
+

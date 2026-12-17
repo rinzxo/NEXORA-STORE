@@ -7,6 +7,7 @@ import type { AppState, DataStore } from "./store";
 import type {
   AuthenticatedUser,
   Cart,
+  ExternalSupplierConfig,
   HomeCmsConfig,
   InventoryAccount,
   Order,
@@ -2041,6 +2042,12 @@ export function createFirebaseStore(mode: RuntimeMode = "production"): DataStore
     },
     async saveHomeCmsConfig(config: HomeCmsConfig) {
       await catalogDb.collection("systemConfig").doc("homeCms").set(normalizeHomeCmsConfig(config));
+    },
+    async getExternalSuppliers(): Promise<ExternalSupplierConfig[]> {
+      return [];
+    },
+    async saveExternalSuppliers(_suppliers: ExternalSupplierConfig[]) {
+      return;
     },
     async saveVoucher(voucher: Voucher) {
       await coreDb.collection(scopedCollection("vouchers")).doc(voucher.id).set(voucher);

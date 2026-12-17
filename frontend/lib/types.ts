@@ -34,7 +34,30 @@ export type Product = {
   description: string;
   outputDescription?: string | null;
   stockSource?: "database" | "api";
+  apiSupplierId?: string | null;
   apiProductId?: string | null;
+};
+
+export type ExternalSupplierProvider = "rofers" | "preflix" | "vipsupply";
+
+export type ExternalSupplierPublicConfig = {
+  id: string;
+  name: string;
+  provider: ExternalSupplierProvider;
+  baseUrl: string;
+  userId?: string | null;
+  enabled: boolean;
+  hasApiKey: boolean;
+  apiKeyPreview: string;
+  updatedAt: string;
+};
+
+export type ExternalSupplierProduct = {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  stock: number;
 };
 
 export type CartItem = {

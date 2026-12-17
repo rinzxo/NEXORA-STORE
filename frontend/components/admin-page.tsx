@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import rofLogo from "@/assets/logo/Nexora Logo + Typograph.png";
 import { useAuth } from "@/components/auth-provider";
+import { AdminSupplierPanel } from "@/components/admin-supplier-panel";
 import { CustomDatePicker } from "@/components/custom-date-picker";
 import { SkeletonBlock } from "@/components/loading-ui";
 import {
@@ -6210,6 +6211,11 @@ export function AdminPage({
                 <div className="grid gap-6">
                   {isStockTabActive ? (
                   <div className="min-w-0 space-y-6">
+                    <AdminSupplierPanel
+                      mode={mode}
+                      canManage={hasOwnerLikeAdminAccess}
+                      onProductImported={() => void loadAdmin()}
+                    />
                     <div className="glass-panel min-w-0 overflow-x-hidden rounded-[30px] p-6 shadow-sm sm:p-8">
                       <div className="mb-6 flex items-center gap-3">
                         <i className="fi fi-ss-database text-red-600"></i>
