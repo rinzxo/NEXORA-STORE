@@ -8,7 +8,24 @@ import type {
 } from "../types";
 import { nowIso } from "../lib/utils";
 
-const DEFAULT_TIMEOUT_MS = 20_000;
+const DEFAULT_TIMEOUT_MS = 10_000;
+const SUPPLIER_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const supplierCatalogCache = new Map<
+  string,
+  { fetchedAt: number; products: ExternalSupplierProduct[] }
+>();
+
+export function clearExternalSupplierCatalogCache(supplierId?: string) {
+  if (!supplierId) {
+    supplierCatalogCache.clear();
+    return;
+  }
+  for (const key of supplierCatalogCache.keys()) {
+    if (key.startsWith(`${supplierId}:`)) {
+      supplierCatalogCache.delete(key);
+    }
+  }
+}
 
 export const DEFAULT_SUPPLIER_BASE_URLS: Record<ExternalSupplierProvider, string> = {
   rofers: "https://rofers.rinzgroup.web.id/v1/reseller",
@@ -303,15 +320,34 @@ export async function testExternalSupplierConnection(
 export async function fetchExternalSupplierProducts(
   supplier: ExternalSupplierConfig,
   query = "",
-): Promise<{ ok: true; products: ExternalSupplierProduct[] } | { ok: false; message: string }> {
+  options?: { forceRefresh?: boolean },
+): Promise<
+  | { ok: true; products: ExternalSupplierProduct[]; cached: boolean }
+  | { ok: false; message: string }
+> {
+  const filterLocal = (items: ExternalSupplierProduct[]) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q),
+    );
+  };
+
+  const cacheKey = `${supplier.id}:${supplier.updatedAt}`;
+  if (!options?.forceRefresh) {
+    const cachedEntry = supplierCatalogCache.get(cacheKey);
+    if (cachedEntry && Date.now() - cachedEntry.fetchedAt < SUPPLIER_CATALOG_CACHE_TTL_MS) {
+      return { ok: true, products: filterLocal(cachedEntry.products), cached: true };
+    }
+  }
+
   try {
     if (supplier.provider === "rofers") {
       const base = trimTrailingSlash(supplier.baseUrl || DEFAULT_SUPPLIER_BASE_URLS.rofers);
-      const searchParams = new URLSearchParams({ page: "1", limit: "50" });
-      if (query.trim()) {
-        searchParams.set("q", query.trim());
-      }
-      const response = await fetchWithTimeout(`${base}/products?${searchParams.toString()}`, {
+      const response = await fetchWithTimeout(`${base}/products?page=1&limit=50`, {
         method: "GET",
         headers: {
           "x-api-key": supplier.apiKey.trim(),
@@ -327,7 +363,9 @@ export async function fetchExternalSupplierProducts(
           message: String(json?.message ?? json?.error ?? `Gagal mengambil katalog Rofers (HTTP ${response.status}).`),
         };
       }
-      return { ok: true, products: parseRofersProductList(json) };
+      const allProducts = parseRofersProductList(json);
+      supplierCatalogCache.set(cacheKey, { fetchedAt: Date.now(), products: allProducts });
+      return { ok: true, products: filterLocal(allProducts), cached: false };
     }
 
     if (supplier.provider === "preflix") {
@@ -342,17 +380,9 @@ export async function fetchExternalSupplierProducts(
           message: String(json?.message ?? `Gagal mengambil katalog Preflix (HTTP ${res.status}).`),
         };
       }
-      let products = parsePreflixProductList(res.json);
-      const q = query.trim().toLowerCase();
-      if (q) {
-        products = products.filter(
-          (item) =>
-            item.name.toLowerCase().includes(q) ||
-            item.category.toLowerCase().includes(q) ||
-            item.id.toLowerCase().includes(q),
-        );
-      }
-      return { ok: true, products };
+      const allProducts = parsePreflixProductList(res.json);
+      supplierCatalogCache.set(cacheKey, { fetchedAt: Date.now(), products: allProducts });
+      return { ok: true, products: filterLocal(allProducts), cached: false };
     }
 
     return {
@@ -360,6 +390,12 @@ export async function fetchExternalSupplierProducts(
       message: "VIP Supply belum mendukung tarik katalog otomatis. Masukkan ID produk manual pada produk.",
     };
   } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      return {
+        ok: false,
+        message: `Timeout (${DEFAULT_TIMEOUT_MS / 1000}s) saat mengambil produk dari ${supplier.name}.`,
+      };
+    }
     return {
       ok: false,
       message: error instanceof Error ? error.message : "Gagal mengambil daftar produk supplier.",

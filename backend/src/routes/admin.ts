@@ -2407,18 +2407,19 @@ export function createAdminRouter(runtime: Runtime) {
   router.get("/suppliers/:id/products", requireAdminPanelAccess, asyncHandler(async (request, response) => {
     const supplierId = String(request.params.id ?? "").trim();
     const query = sanitizePlainText(request.query.q, { maxLength: 80 });
+    const forceRefresh = request.query.refresh === "1" || request.query.refresh === "true";
     const suppliers = await runtime.store.getExternalSuppliers();
     const supplier = suppliers.find((entry) => entry.id === supplierId);
     if (!supplier) {
       response.status(404).json({ message: "Supplier API tidak ditemukan." });
       return;
     }
-    const result = await fetchExternalSupplierProducts(supplier, query);
+    const result = await fetchExternalSupplierProducts(supplier, query, { forceRefresh });
     if (!result.ok) {
       response.status(400).json({ message: result.message });
       return;
     }
-    response.json({ products: result.products });
+    response.json({ products: result.products, cached: result.cached });
   }));
 
   router.post("/suppliers/:id/import-product", requireOwnerAdminAccess, asyncHandler(async (request, response) => {

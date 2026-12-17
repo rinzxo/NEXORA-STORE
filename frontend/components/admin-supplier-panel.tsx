@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowsClockwise,
   CheckCircle,
@@ -53,17 +53,28 @@ const PROVIDER_PRESETS: Record<
   },
 };
 
+const CLIENT_CACHE_TTL_MS = 5 * 60 * 1000;
+const suppliersListCache = new Map<
+  StoreMode,
+  { fetchedAt: number; suppliers: ExternalSupplierPublicConfig[] }
+>();
+const supplierCatalogClientCache = new Map<
+  string,
+  { fetchedAt: number; products: ExternalSupplierProduct[] }
+>();
+
 export function AdminSupplierPanel({
   mode = "production",
   canManage = true,
-  onProductImported,
 }: {
   mode?: StoreMode;
   canManage?: boolean;
-  onProductImported?: () => void;
 }) {
-  const [suppliers, setSuppliers] = useState<ExternalSupplierPublicConfig[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const cachedSuppliers = suppliersListCache.get(mode);
+  const [suppliers, setSuppliers] = useState<ExternalSupplierPublicConfig[]>(
+    cachedSuppliers?.suppliers ?? [],
+  );
+  const [isLoading, setIsLoading] = useState(!cachedSuppliers);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [provider, setProvider] = useState<ExternalSupplierProvider>("rofers");
@@ -82,12 +93,21 @@ export function AdminSupplierPanel({
   const [catalogSearch, setCatalogSearch] = useState("");
   const [markupDrafts, setMarkupDrafts] = useState<Record<string, string>>({});
   const [importingSku, setImportingSku] = useState<string | null>(null);
+  const [importedSkus, setImportedSkus] = useState<Record<string, true>>({});
 
-  const loadSuppliers = useCallback(async () => {
+  const loadSuppliers = useCallback(async (force = false) => {
+    const cached = suppliersListCache.get(mode);
+    if (!force && cached && Date.now() - cached.fetchedAt < CLIENT_CACHE_TTL_MS) {
+      setSuppliers(cached.suppliers);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const res = await getExternalSuppliers(mode);
-      setSuppliers(res.suppliers ?? []);
+      const next = res.suppliers ?? [];
+      suppliersListCache.set(mode, { fetchedAt: Date.now(), suppliers: next });
+      setSuppliers(next);
     } catch (err) {
       setFeedback({
         tone: "error",
@@ -99,8 +119,19 @@ export function AdminSupplierPanel({
   }, [mode]);
 
   useEffect(() => {
-    void loadSuppliers();
+    void loadSuppliers(false);
   }, [loadSuppliers]);
+
+  const filteredCatalogProducts = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    if (!q) return catalogProducts;
+    return catalogProducts.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q),
+    );
+  }, [catalogProducts, catalogSearch]);
 
   function openNewForm(selectedProvider: ExternalSupplierProvider = "rofers") {
     setEditingId(null);
@@ -143,6 +174,7 @@ export function AdminSupplierPanel({
         },
         mode,
       );
+      suppliersListCache.set(mode, { fetchedAt: Date.now(), suppliers: res.suppliers });
       setSuppliers(res.suppliers);
       setShowForm(false);
       setEditingId(null);
@@ -163,6 +195,7 @@ export function AdminSupplierPanel({
     setFeedback(null);
     try {
       const res = await deleteExternalSupplier(supplier.id, mode);
+      suppliersListCache.set(mode, { fetchedAt: Date.now(), suppliers: res.suppliers });
       setSuppliers(res.suppliers);
       if (activeCatalogSupplier?.id === supplier.id) {
         setActiveCatalogSupplier(null);
@@ -199,13 +232,29 @@ export function AdminSupplierPanel({
     }
   }
 
-  async function handleLoadSupplierCatalog(supplier: ExternalSupplierPublicConfig, search = "") {
+  async function handleLoadSupplierCatalog(
+    supplier: ExternalSupplierPublicConfig,
+    forceRefresh = false,
+  ) {
     setActiveCatalogSupplier(supplier);
+    setCatalogSearch("");
+    const cacheKey = `${mode}:${supplier.id}`;
+    const cached = supplierCatalogClientCache.get(cacheKey);
+    if (!forceRefresh && cached && Date.now() - cached.fetchedAt < CLIENT_CACHE_TTL_MS) {
+      setCatalogProducts(cached.products);
+      setCatalogLoading(false);
+      return;
+    }
+
     setCatalogLoading(true);
     setFeedback(null);
     try {
-      const res = await getExternalSupplierProducts(supplier.id, search, mode);
-      setCatalogProducts(res.products ?? []);
+      const res = await getExternalSupplierProducts(supplier.id, "", mode, {
+        refresh: forceRefresh,
+      });
+      const items = res.products ?? [];
+      supplierCatalogClientCache.set(cacheKey, { fetchedAt: Date.now(), products: items });
+      setCatalogProducts(items);
     } catch (err) {
       setCatalogProducts([]);
       setFeedback({
@@ -236,11 +285,11 @@ export function AdminSupplierPanel({
         },
         mode,
       );
+      setImportedSkus((prev) => ({ ...prev, [item.id]: true }));
       setFeedback({
         tone: "success",
         text: `${item.name} berhasil ${res.updated ? "diperbarui" : "diimport"} ke katalog Nexora (Harga jual ${formatCurrency(sellPrice)}).`,
       });
-      onProductImported?.();
     } catch (err) {
       setFeedback({
         tone: "error",
@@ -269,7 +318,7 @@ export function AdminSupplierPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void loadSuppliers()}
+            onClick={() => void loadSuppliers(true)}
             className="admin-native-surface inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#18181f] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/20 hover:text-white"
           >
             <ArrowsClockwise aria-hidden="true" weight="bold" className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
@@ -485,7 +534,7 @@ export function AdminSupplierPanel({
                   {sup.provider !== "vipsupply" ? (
                     <button
                       type="button"
-                      onClick={() => void handleLoadSupplierCatalog(sup, "")}
+                      onClick={() => void handleLoadSupplierCatalog(sup, false)}
                       className="admin-native-surface inline-flex h-8 items-center gap-1.5 rounded-lg bg-red-600/20 border border-red-500/35 px-2.5 text-xs font-semibold text-red-200 transition hover:bg-red-600/30 hover:text-white"
                     >
                       <DownloadSimple aria-hidden="true" weight="bold" className="h-3.5 w-3.5" />
@@ -542,22 +591,19 @@ export function AdminSupplierPanel({
                   type="text"
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void handleLoadSupplierCatalog(activeCatalogSupplier, catalogSearch);
-                    }
-                  }}
-                  placeholder="Cari produk..."
+                  placeholder="Filter cepat..."
                   className="admin-native-surface h-8 w-44 rounded-lg border border-white/15 bg-[#121216] pl-8 pr-2.5 text-xs text-white outline-none focus:border-red-500/60"
                 />
               </div>
               <button
                 type="button"
-                onClick={() => void handleLoadSupplierCatalog(activeCatalogSupplier, catalogSearch)}
-                className="admin-native-surface h-8 rounded-lg border border-white/15 bg-[#18181f] px-3 text-xs font-semibold text-zinc-200 hover:text-white"
+                disabled={catalogLoading}
+                onClick={() => void handleLoadSupplierCatalog(activeCatalogSupplier, true)}
+                className="admin-native-surface inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 bg-[#18181f] px-2.5 text-xs font-semibold text-zinc-200 hover:text-white disabled:opacity-60"
+                title="Ambil ulang stok terbaru dari server supplier"
               >
-                Cari
+                <ArrowsClockwise aria-hidden="true" className={`h-3.5 w-3.5 ${catalogLoading ? "animate-spin" : ""}`} />
+                <span>Sync Stok</span>
               </button>
               <button
                 type="button"
@@ -571,13 +617,14 @@ export function AdminSupplierPanel({
 
           {catalogLoading ? (
             <p className="py-6 text-center text-xs text-zinc-400">Mengambil daftar produk & stok live...</p>
-          ) : catalogProducts.length === 0 ? (
+          ) : filteredCatalogProducts.length === 0 ? (
             <p className="py-6 text-center text-xs text-zinc-500">Tidak ada produk yang ditemukan.</p>
           ) : (
             <div className="mt-3 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
-              {catalogProducts.map((item) => {
+              {filteredCatalogProducts.map((item) => {
                 const defaultSell = item.price > 0 ? item.price + 2000 : 10000;
                 const sellVal = markupDrafts[item.id] ?? String(defaultSell);
+                const isImported = Boolean(importedSkus[item.id]);
                 return (
                   <div
                     key={item.id}
@@ -609,9 +656,17 @@ export function AdminSupplierPanel({
                           type="button"
                           disabled={importingSku === item.id}
                           onClick={() => void handleImportProduct(item)}
-                          className="admin-native-surface inline-flex h-8 items-center gap-1 rounded-lg bg-red-600 px-3 text-xs font-bold text-white transition hover:bg-red-500 disabled:opacity-60"
+                          className={`admin-native-surface inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-bold text-white transition disabled:opacity-60 ${
+                            isImported
+                              ? "border border-emerald-500/40 bg-emerald-600/25 text-emerald-200 hover:bg-emerald-600/35"
+                              : "bg-red-600 hover:bg-red-500"
+                          }`}
                         >
-                          {importingSku === item.id ? "Mengimpor..." : "Import"}
+                          {importingSku === item.id
+                            ? "Mengimpor..."
+                            : isImported
+                              ? "Terimport ✓"
+                              : "Import"}
                         </button>
                       </div>
                     ) : null}

@@ -1290,9 +1290,13 @@ export function getExternalSupplierProducts(
   supplierId: string,
   query = "",
   mode: StoreMode = "production",
+  options?: { refresh?: boolean },
 ) {
-  const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-  return modeAdminRequest<{ products: ExternalSupplierProduct[] }>(
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (options?.refresh) params.set("refresh", "1");
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return modeAdminRequest<{ products: ExternalSupplierProduct[]; cached?: boolean }>(
     `/admin/suppliers/${encodeURIComponent(supplierId)}/products${qs}`,
     mode,
     { method: "GET" },

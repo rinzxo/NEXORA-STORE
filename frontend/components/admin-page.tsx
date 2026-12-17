@@ -6214,7 +6214,6 @@ export function AdminPage({
                     <AdminSupplierPanel
                       mode={mode}
                       canManage={hasOwnerLikeAdminAccess}
-                      onProductImported={() => void loadAdmin()}
                     />
                     <div className="glass-panel min-w-0 overflow-x-hidden rounded-[30px] p-6 shadow-sm sm:p-8">
                       <div className="mb-6 flex items-center gap-3">
