@@ -2318,7 +2318,7 @@ export function createAdminRouter(runtime: Runtime) {
   }));
 
   // External Supplier API Management (Rofers, Preflix, VIP Supply)
-  router.get("/suppliers", requireAdminPanelAccess, asyncHandler(async (_request, response) => {
+  router.get("/suppliers", asyncHandler(async (_request, response) => {
     const suppliers = await runtime.store.getExternalSuppliers();
     response.json({
       suppliers: suppliers.map(toPublicExternalSupplier),
@@ -2392,7 +2392,7 @@ export function createAdminRouter(runtime: Runtime) {
     response.json({ ok: true, suppliers: nextList.map(toPublicExternalSupplier) });
   }));
 
-  router.post("/suppliers/:id/test", requireAdminPanelAccess, asyncHandler(async (request, response) => {
+  router.post("/suppliers/:id/test", asyncHandler(async (request, response) => {
     const supplierId = String(request.params.id ?? "").trim();
     const suppliers = await runtime.store.getExternalSuppliers();
     const supplier = suppliers.find((entry) => entry.id === supplierId);
@@ -2404,7 +2404,7 @@ export function createAdminRouter(runtime: Runtime) {
     response.status(result.ok ? 200 : 400).json(result);
   }));
 
-  router.get("/suppliers/:id/products", requireAdminPanelAccess, asyncHandler(async (request, response) => {
+  router.get("/suppliers/:id/products", asyncHandler(async (request, response) => {
     const supplierId = String(request.params.id ?? "").trim();
     const query = sanitizePlainText(request.query.q, { maxLength: 80 });
     const forceRefresh = request.query.refresh === "1" || request.query.refresh === "true";
