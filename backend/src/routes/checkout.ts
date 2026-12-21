@@ -30,6 +30,7 @@ import {
   finalizeGatewayPaidOrder,
   finalizeSuccessfulOrder,
   findStockIssue,
+  validateApiProductsAvailability,
   getState,
   isRecoverableVerifiedOrder,
   normalizeVoucherCode,
@@ -494,6 +495,14 @@ export function createCheckoutRouter(runtime: Runtime, audience: "public" | "res
         response.status(409).json({
           message: buildStockIssueMessage(stockIssue.product, stockIssue.quantity),
         });
+        return;
+      }
+
+      const apiStockIssue = await validateApiProductsAvailability(runtime, selectedItems, {
+        forceRefresh: true,
+      });
+      if (apiStockIssue) {
+        response.status(409).json({ message: apiStockIssue });
         return;
       }
 

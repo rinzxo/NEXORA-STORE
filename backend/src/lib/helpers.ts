@@ -11,7 +11,7 @@ import type {
 } from "../services/store";
 import type { DataStoreProvider } from "../services/firestore-toggle";
 import type { VipSupplyService } from "../services/vipsupply-service";
-import { createExternalSupplierOrder } from "../services/external-supplier-service";
+import { createExternalSupplierOrder, fetchExternalSupplierProducts } from "../services/external-supplier-service";
 import type {
   AuthenticatedUser,
   Cart,
@@ -114,6 +114,72 @@ export function findStockIssue(items: Array<{ product: Product; quantity: number
     const availableStock = getAvailableStock(product);
     return availableStock < 1 || quantity > availableStock;
   });
+}
+
+export async function validateApiProductsAvailability(
+  runtime: Runtime,
+  items: Array<{ product: Product; quantity: number }>,
+  options?: { forceRefresh?: boolean },
+): Promise<string | null> {
+  const apiItems = items.filter(({ product }) => product.stockSource === "api");
+  if (apiItems.length === 0) {
+    return null;
+  }
+
+  const configuredSuppliers = await runtime.store.getExternalSuppliers();
+  const enabledSuppliers = configuredSuppliers.filter((entry) => entry.enabled);
+  const catalogBySupplierId = new Map<
+    string,
+    Awaited<ReturnType<typeof fetchExternalSupplierProducts>>
+  >();
+
+  for (const { product, quantity } of apiItems) {
+    const matchedSupplier = product.apiSupplierId
+      ? enabledSuppliers.find((entry) => entry.id === product.apiSupplierId) ?? null
+      : enabledSuppliers[0] ?? null;
+
+    if (!matchedSupplier) {
+      if (runtime.vipsupplyService?.isEnabled()) {
+        continue;
+      }
+      return `Produk ${product.name} sedang tidak tersedia saat ini.`;
+    }
+
+    if (matchedSupplier.provider !== "rofers" && matchedSupplier.provider !== "preflix") {
+      continue;
+    }
+
+    let catalogResult = catalogBySupplierId.get(matchedSupplier.id);
+    if (!catalogResult) {
+      catalogResult = await fetchExternalSupplierProducts(matchedSupplier, "", {
+        forceRefresh: options?.forceRefresh,
+      });
+      catalogBySupplierId.set(matchedSupplier.id, catalogResult);
+    }
+
+    if (!catalogResult.ok) {
+      return `Produk ${product.name} sedang dalam gangguan layanan. Silakan coba beberapa saat lagi.`;
+    }
+
+    const apiSku = product.apiProductId?.trim() || product.id;
+    const remoteProduct = catalogResult.products.find((entry) => entry.id === apiSku);
+    const hasCompleteList = matchedSupplier.provider !== "rofers" || catalogResult.products.length < 50;
+
+    if (!remoteProduct) {
+      if (hasCompleteList) {
+        return `Stok ${product.name} sedang tidak tersedia saat ini.`;
+      }
+      continue;
+    }
+
+    if (remoteProduct.stock < Math.max(1, quantity)) {
+      return remoteProduct.stock < 1
+        ? `Stok ${product.name} sedang habis.`
+        : `Stok ${product.name} hanya tersisa ${remoteProduct.stock}.`;
+    }
+  }
+
+  return null;
 }
 
 export function buildStockIssueMessage(product: Product, quantity: number) {
