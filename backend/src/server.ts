@@ -13,6 +13,7 @@ import { createAdminRouter } from "./routes/admin";
 import { createAuthRouter } from "./routes/auth";
 import { createWebhookRouter } from "./routes/webhooks";
 import { createLeaderboardRouter } from "./routes/leaderboard";
+import { createRinzFinanceRouter } from "./routes/rinz-finance";
 import { startOrderRecovery } from "./services/order-recovery";
 
 const rootEnvPath = resolve(__dirname, "..", "..", ".env");
@@ -130,6 +131,7 @@ app.use("/reseller", createCartRouter(runtime));
 app.use("/reseller", createOrdersRouter(runtime));
 app.use("/reseller", createCheckoutRouter(runtime, "reseller"));
 app.use("/admin", createAdminRouter(runtime));
+app.use("/api/rinz-finance", createRinzFinanceRouter(runtime));
 app.use("/sandbox", createAuthRouter(sandboxRuntime));
 app.use("/sandbox", createCatalogRouter(sandboxRuntime, "public"));
 app.use("/sandbox", createCartRouter(sandboxRuntime));
