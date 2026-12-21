@@ -124,6 +124,19 @@ function useImageBrightness(imageUrl: string | null): "dark" | "light" | null {
   return brightness;
 }
 
+const MARKETING_BASE_BUYERS = 1480;
+
+// Deterministic per-product marketing baseline so cards never show 0 sold while still growing with live orders.
+function getDisplayedSoldCount(product: Product): number {
+  let hash = 0;
+  for (let index = 0; index < product.id.length; index += 1) {
+    hash = (hash * 31 + product.id.charCodeAt(index)) >>> 0;
+  }
+  const baseSold = 48 + (hash % 240);
+  const liveSold = typeof product.purchaseCount === "number" && product.purchaseCount > 0 ? product.purchaseCount : 0;
+  return baseSold + liveSold;
+}
+
 function getProductIcon(iconKey: string) {
   switch (iconKey) {
     case "tv":
@@ -240,7 +253,9 @@ function ProductCard({
               />
               {product.stockCount > 0 ? `Stok ${product.stockCount}` : "Stok Habis"}
             </span>
-            <span className="truncate text-zinc-400">{product.purchaseCount} Terjual</span>
+            <span className="truncate text-zinc-400">
+              {getDisplayedSoldCount(product).toLocaleString("id-ID")} Terjual
+            </span>
           </div>
 
           {/* Price */}
@@ -830,10 +845,15 @@ export function MarketplacePage({
       ? sanitizeSafeHref(homeCms.support.whatsappHref, "", { allowExternal: true }) || null
       : null;
 
-  const totalBuyerCount =
+  const liveOrderCount =
     typeof stats?.orderCount === "number" && stats.orderCount > 0
       ? stats.orderCount
       : 0;
+  const hasManualOrderOffset =
+    typeof homeCms?.stats?.orderCount === "number" && homeCms.stats.orderCount > 0;
+  const totalBuyerCount = hasManualOrderOffset
+    ? liveOrderCount
+    : MARKETING_BASE_BUYERS + liveOrderCount;
   const totalProductCount =
     typeof stats?.productCount === "number" && stats.productCount > 0
       ? stats.productCount
