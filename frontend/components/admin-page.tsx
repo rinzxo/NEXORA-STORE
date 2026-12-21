@@ -3472,7 +3472,7 @@ export function AdminPage({
       return false;
     }
 
-    if (order.status === "payment_verified" && order.deliveryStatus === "unavailable") {
+    if (order.status === "payment_verified" || order.status === "delivery_in_progress") {
       return true;
     }
 

@@ -216,6 +216,9 @@ function formatCustomerVerificationMessage(message: string) {
     case "Payment proof needs admin review before credentials can be released.":
       return "Pembayaran sedang ditinjau oleh admin sebelum akses akun dikirim.";
     default:
+      if (/^(Gagal order ke |Supplier API |Belum ada Supplier API )/i.test(message)) {
+        return "Pembayaran sudah diterima dan terverifikasi. Pesanan sedang diproses oleh admin.";
+      }
       return message;
   }
 }
@@ -433,7 +436,7 @@ export function CheckoutPage({
     paymentSession &&
       activeOrder &&
       !isPaymentExpired &&
-      !["success", "refund", "rejected_proof", "failed_verification", "expired"].includes(activeOrder.status),
+      !["success", "payment_verified", "delivery_in_progress", "refund", "rejected_proof", "failed_verification", "expired"].includes(activeOrder.status),
   );
 
   const showSuccessNoticeOnce = useCallback((order: Order) => {

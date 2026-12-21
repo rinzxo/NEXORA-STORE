@@ -140,6 +140,9 @@ function formatCustomerVerificationMessage(message: string) {
     case "Payment proof needs admin review before credentials can be released.":
       return "Pembayaran sedang ditinjau oleh admin sebelum akses akun dikirim.";
     default:
+      if (/^(Gagal order ke |Supplier API |Belum ada Supplier API )/i.test(message)) {
+        return "Pembayaran sudah diterima dan terverifikasi. Pesanan sedang diproses oleh admin.";
+      }
       return message;
   }
 }
@@ -401,6 +404,20 @@ export function PaymentSessionPage({
                         <h2 className="theme-payment-positive-title text-xl font-extrabold">Pembayaran berhasil</h2>
                         <p className="theme-payment-positive-copy mt-1 text-sm font-semibold">
                           Transaksi Anda telah dikonfirmasi. Detail pesanan dan akses akun tersedia di halaman ini.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : order.status === "payment_verified" || order.status === "delivery_in_progress" ? (
+                  <div className="theme-payment-positive rounded-[26px] border p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="theme-payment-positive-icon relative flex h-14 w-14 items-center justify-center rounded-2xl">
+                        <CheckCircle2 className="relative h-7 w-7" />
+                      </div>
+                      <div>
+                        <h2 className="theme-payment-positive-title text-xl font-extrabold">Pembayaran diterima</h2>
+                        <p className="theme-payment-positive-copy mt-1 text-sm font-semibold">
+                          Pembayaran Anda sudah terverifikasi. Pesanan sedang diproses dan akses akun akan segera tersedia.
                         </p>
                       </div>
                     </div>

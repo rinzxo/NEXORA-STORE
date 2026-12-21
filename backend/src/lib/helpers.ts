@@ -1273,7 +1273,8 @@ export async function finalizeSuccessfulOrder(
       deliveryStatus: "unavailable",
       fulfillmentStatus: "failed",
       lastRecoveryError: apiFailureMessage,
-      verificationMessage: apiFailureMessage,
+      verificationMessage:
+        "Pembayaran sudah diterima dan terverifikasi. Pesanan sedang diproses oleh admin.",
     });
     return {
       statusCode: 409,

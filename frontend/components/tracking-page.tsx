@@ -195,6 +195,9 @@ function formatCustomerVerificationMessage(message: string) {
     case "Payment proof needs admin review before credentials can be released.":
       return "Pembayaran sedang ditinjau oleh admin sebelum akses akun dikirim.";
     default:
+      if (/^(Gagal order ke |Supplier API |Belum ada Supplier API )/i.test(message)) {
+        return "Pembayaran sudah diterima dan terverifikasi. Pesanan sedang diproses oleh admin.";
+      }
       return message;
   }
 }
