@@ -21,7 +21,8 @@ function getJakartaTodayAndMonth() {
   const nowWib = new Date(Date.now() + 7 * 3600 * 1000);
   const todayStr = nowWib.toISOString().slice(0, 10);
   const monthKey = todayStr.slice(0, 7);
-  return { todayStr, monthKey };
+  const yearKey = todayStr.slice(0, 4);
+  return { todayStr, monthKey, yearKey };
 }
 
 export function createRinzFinanceRouter(runtime: Runtime) {
@@ -37,9 +38,16 @@ export function createRinzFinanceRouter(runtime: Runtime) {
 
       const orders = await runtime.store.getOrders();
       const analytics = buildAdminFinanceAnalyticsFromOrders(orders);
-      const { todayStr, monthKey } = getJakartaTodayAndMonth();
+      const { todayStr, monthKey, yearKey } = getJakartaTodayAndMonth();
 
       const thisMonthSummary = buildRevenueSummaryFromOrdersForPeriod(orders, "month", monthKey);
+      const thisYearOrders = orders.filter((order) => {
+        const dt = new Date(order.createdAt);
+        if (Number.isNaN(dt.getTime())) return false;
+        const wibYear = new Date(dt.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 4);
+        return wibYear === yearKey;
+      });
+      const thisYearSummary = buildAdminFinanceAnalyticsFromOrders(thisYearOrders).overallRevenueSummary;
       const todayOrders = orders.filter((order) => {
         const dt = new Date(order.createdAt);
         if (Number.isNaN(dt.getTime())) return false;
@@ -59,6 +67,12 @@ export function createRinzFinanceRouter(runtime: Runtime) {
           gross_revenue_idr: analytics.overallRevenueSummary.grossRevenue,
           net_profit_idr: analytics.overallRevenueSummary.grossProfit,
           rinz_share_idr: analytics.overallRevenueSummary.policyFee,
+        },
+        this_year: {
+          tx_count: thisYearSummary.successfulOrderCount,
+          gross_revenue_idr: thisYearSummary.grossRevenue,
+          net_profit_idr: thisYearSummary.grossProfit,
+          rinz_share_idr: thisYearSummary.policyFee,
         },
         this_month: {
           tx_count: thisMonthSummary.successfulOrderCount,
