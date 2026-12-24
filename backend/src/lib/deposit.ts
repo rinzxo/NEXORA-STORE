@@ -62,6 +62,7 @@ export async function adjustUserDepositBalance(
 
   const now = nowIso();
   const nextProfile: UserProfile = {
+    ...(existingProfile ?? {}),
     uid,
     email: existingProfile?.email || fallbackEmail,
     displayName: existingProfile?.displayName ?? null,
