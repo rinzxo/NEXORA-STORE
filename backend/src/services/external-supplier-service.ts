@@ -9,6 +9,7 @@ import type {
 import { nowIso } from "../lib/utils";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+const ORDER_TIMEOUT_MS = 30_000;
 const SUPPLIER_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
 const supplierCatalogCache = new Map<
   string,
@@ -210,6 +211,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFA
 async function postPreflix(
   supplier: ExternalSupplierConfig,
   params: Record<string, string>,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<{ ok: boolean; status: number; rawText: string; json: unknown }> {
   const endpoint = supplier.baseUrl.trim() || DEFAULT_SUPPLIER_BASE_URLS.preflix;
   const body = new URLSearchParams({
@@ -217,14 +219,18 @@ async function postPreflix(
     key_user: supplier.apiKey.trim(),
     ...params,
   });
-  const response = await fetchWithTimeout(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Accept: "application/json",
+  const response = await fetchWithTimeout(
+    endpoint,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: body.toString(),
     },
-    body: body.toString(),
-  });
+    timeoutMs,
+  );
   const rawText = await response.text();
   return {
     ok: response.ok,
@@ -421,21 +427,25 @@ export async function createExternalSupplierOrder(
   try {
     if (supplier.provider === "rofers") {
       const base = trimTrailingSlash(supplier.baseUrl || DEFAULT_SUPPLIER_BASE_URLS.rofers);
-      const response = await fetchWithTimeout(`${base}/orders`, {
-        method: "POST",
-        headers: {
-          "x-api-key": supplier.apiKey.trim(),
-          Authorization: `Bearer ${supplier.apiKey.trim()}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
+      const response = await fetchWithTimeout(
+        `${base}/orders`,
+        {
+          method: "POST",
+          headers: {
+            "x-api-key": supplier.apiKey.trim(),
+            Authorization: `Bearer ${supplier.apiKey.trim()}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            productId: payload.apiProductId,
+            quantity,
+            idempotencyKey: `nexora-${payload.orderId}-${payload.localProductId}`,
+            customerNote: `Nexora Order ${payload.orderId}`,
+          }),
         },
-        body: JSON.stringify({
-          productId: payload.apiProductId,
-          quantity,
-          idempotencyKey: `nexora-${payload.orderId}-${payload.localProductId}`,
-          customerNote: `Nexora Order ${payload.orderId}`,
-        }),
-      });
+        ORDER_TIMEOUT_MS,
+      );
       const rawText = await response.text();
       const json = parseJsonSafe(rawText) as Record<string, unknown> | null;
       if (!response.ok) {
@@ -526,12 +536,16 @@ export async function createExternalSupplierOrder(
       const stockIds: string[] = [];
 
       for (let i = 0; i < quantity; i += 1) {
-        const res = await postPreflix(supplier, {
-          koneksi: "order",
-          id_produk: payload.apiProductId,
-          email: payload.customerEmail || "",
-          catatan: `Nexora ${payload.orderId} (${i + 1}/${quantity})`,
-        });
+        const res = await postPreflix(
+          supplier,
+          {
+            koneksi: "order",
+            id_produk: payload.apiProductId,
+            email: payload.customerEmail || "",
+            catatan: `Nexora ${payload.orderId} (${i + 1}/${quantity})`,
+          },
+          ORDER_TIMEOUT_MS,
+        );
         const json = res.json as Record<string, unknown> | null;
         if (!res.ok || (json?.status !== "success" && json?.status !== "sukses")) {
           return {
@@ -576,19 +590,23 @@ export async function createExternalSupplierOrder(
 
     // vipsupply
     const base = trimTrailingSlash(supplier.baseUrl || DEFAULT_SUPPLIER_BASE_URLS.vipsupply);
-    const response = await fetchWithTimeout(`${base}/api/v1/orders/create`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${supplier.apiKey.trim()}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
+    const response = await fetchWithTimeout(
+      `${base}/api/v1/orders/create`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${supplier.apiKey.trim()}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          product_id: payload.apiProductId,
+          target_number: payload.customerWhatsapp || payload.customerEmail || "081200000000",
+          quantity,
+        }),
       },
-      body: JSON.stringify({
-        product_id: payload.apiProductId,
-        target_number: payload.customerWhatsapp || payload.customerEmail || "081200000000",
-        quantity,
-      }),
-    });
+      ORDER_TIMEOUT_MS,
+    );
     const rawText = await response.text();
     const json = parseJsonSafe(rawText) as Record<string, unknown> | null;
     if (!response.ok || (json?.success !== true && json?.status !== "SUCCESS")) {
